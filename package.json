@@ -1,0 +1,28 @@
+{
+  "name": "meridian-travel-desk",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Meridian — a travel planning and booking-preview assistant with an Ollama LLM, typed tool calling, and a mock-first provider adapter.",
+  "scripts": {
+    "dev": "bun run --hot server/index.ts",
+    "dev:web": "bun --bun vite",
+    "build": "vite build",
+    "start": "bun server/index.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.21",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.1",
+    "@vitejs/plugin-react": "^5.0.4",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.7"
+  }
+}

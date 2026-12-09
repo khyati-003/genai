@@ -1,0 +1,25 @@
+# Render Blueprint for Meridian.
+# Deploy: Dashboard -> New -> Blueprint -> pick this repo. Render reads this file.
+# Free plan: 0.1 CPU / 512 MB RAM, sleeps after 15 minutes of idle traffic.
+services:
+  - type: web
+    name: meridian
+    runtime: node # Render's JavaScript runtime, with bun available
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: bun install --frozen-lockfile && bun run build
+    startCommand: bun run start
+    healthCheckPath: /api/health
+    envVars:
+      # Render routes traffic to the container, so the server must not stay on
+      # its loopback default. PORT is set by Render and honoured by the app.
+      - key: MERIDIAN_HOST
+        value: 0.0.0.0
+      # A local Ollama daemon does not exist on Render. Leave these unset: the
+      # app then answers with its labelled heuristic planner. To use a model,
+      # point OLLAMA_BASE_URL at an Ollama-compatible host you control.
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        sync: false
