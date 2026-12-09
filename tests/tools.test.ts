@@ -37,6 +37,13 @@ describe("tool allowlist", () => {
     },
   );
 
+  it("contains no booking, payment or data-changing tool", () => {
+    for (const name of TOOL_ALLOWLIST) {
+      expect(name).toMatch(/^(search|estimate)_/);
+      expect(name).not.toMatch(/book|pay|cancel|refund|delete|update|save|write/i);
+    }
+  });
+
   it("blocks non-string tool names", async () => {
     const result = await executeTool({ name: "search_destinations" }, {}, ctx);
     expect(result.ok).toBe(false);

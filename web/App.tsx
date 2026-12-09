@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { INTEREST_OPTIONS } from "../shared/types";
 import type {
   BookingReceipt,
   ChatResponse,
@@ -6,16 +7,16 @@ import type {
   FavoriteKind,
   HealthStatus,
   Itinerary,
-  PlanResponse,
   SessionState,
-  StayOption,
   TripBrief,
 } from "../shared/types";
 import { ApiError, api } from "./api";
-import { addDays, localTimezone, nightsBetween, todayIso } from "./format";
-import { Board } from "./components/Board";
-import { BookingDialog } from "./components/BookingDialog";
+import { addDays, dateRange, localTimezone, money, nightsBetween, todayIso } from "./format";
 import { ChatPanel, type ChatMessage } from "./components/ChatPanel";
+import { Landing } from "./pages/Landing";
+import { AuthPage } from "./pages/AuthPage";
+import { TripResults } from "./pages/TripResults";
+import { navigate, usePath } from "./router";
 
 export const ORIGIN_CITIES = [
   "Delhi",
@@ -69,7 +70,6 @@ export function App() {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [destinationQuery, setDestinationQuery] = useState("");
-  const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -77,8 +77,8 @@ export function App() {
   const [sending, setSending] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState(LOADING_STEPS[0]!);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [bookingStay, setBookingStay] = useState<StayOption | null>(null);
   const [toast, setToast] = useState<Toast>(null);
+  const path = usePath();
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const destinationInput = useRef<HTMLInputElement>(null);
@@ -165,12 +165,37 @@ export function App() {
         endDate: brief.endDate,
         travelers: brief.travelers,
         ...(brief.budgetPerNight ? { budgetPerNight: brief.budgetPerNight } : {}),
+        ...(brief.interests.length > 0 ? { interests: brief.interests } : {}),
       });
-      setPlan(response);
       setBrief(response.brief);
-      setDestinationQuery(`${response.destination.name}, ${response.destination.state}`);
-      setSession((current) => (current ? { ...current, brief: response.brief } : current));
-      requestAnimationFrame(() => document.getElementById("trip-results")?.scrollIntoView({ block: "start" }));
+      setSession((current) =>
+        current
+          ? {
+              ...current,
+              brief: response.brief,
+              trips: [
+                {
+                  id: response.tripId,
+                  destinationId: response.destination.id,
+                  destinationName: response.destination.name,
+                  state: response.destination.state,
+                  origin: response.brief.origin,
+                  startDate: response.brief.startDate,
+                  endDate: response.brief.endDate,
+                  nights: nightsBetween(response.brief.startDate, response.brief.endDate),
+                  travelers: response.brief.travelers,
+                  budgetPerNight: response.brief.budgetPerNight,
+                  interests: response.brief.interests,
+                  currency: response.destination.currency,
+                  estimateTotal: response.estimate?.total ?? null,
+                  createdAt: new Date().toISOString(),
+                },
+                ...current.trips,
+              ],
+            }
+          : current,
+      );
+      navigate(`/app/trips/${response.tripId}`);
     } catch (error) {
       setPlanError(
         error instanceof ApiError
@@ -277,11 +302,25 @@ export function App() {
     setToast({ text: receipt.disclosure, tone: "ok" });
   };
 
-  const askFromBoard = (text: string) => {
-    document.getElementById("assistant-panel")?.scrollIntoView({ block: "start" });
-    const details = document.getElementById("assistant-details") as HTMLDetailsElement | null;
-    if (details) details.open = true;
-    setDraft(text);
+  const afterAuth = async () => {
+    const fresh = await api.session();
+    setSession(fresh);
+    setBrief({ ...fresh.brief, origin: fresh.brief.origin || "Delhi" });
+    navigate("/app");
+  };
+
+  const logOut = async () => {
+    try {
+      await api.auth.logout();
+    } catch {
+      // The local session is refreshed below either way.
+    }
+    try {
+      setSession(await api.session());
+    } catch {
+      setSession((current) => (current ? { ...current, auth: null, trips: [] } : current));
+    }
+    navigate("/");
   };
 
   const submitSearch = (event: FormEvent) => {
@@ -327,6 +366,75 @@ export function App() {
     );
   }
 
+  if (path === "/" || path === "") {
+    return (
+      <Landing
+        signedIn={Boolean(session.auth)}
+        userName={session.auth?.name}
+        health={health}
+        onPlan={() => navigate(session.auth ? "/app" : "/login")}
+        onLogin={() => navigate("/login")}
+        onSignup={() => navigate("/signup")}
+        onDashboard={() => navigate("/app")}
+      />
+    );
+  }
+
+  if (path === "/login" || path === "/signup") {
+    return (
+      <AuthPage
+        mode={path === "/signup" ? "signup" : "login"}
+        message={planError}
+        onAuthenticated={afterAuth}
+        onSwitch={() => navigate(path === "/signup" ? "/login" : "/signup")}
+        onHome={() => navigate("/")}
+      />
+    );
+  }
+
+  if (!session.auth) {
+    return (
+      <AuthPage
+        mode="login"
+        message="Sign in to open the dashboard and plan a trip."
+        onAuthenticated={afterAuth}
+        onSwitch={() => navigate("/signup")}
+        onHome={() => navigate("/")}
+      />
+    );
+  }
+
+  const tripMatch = path.match(/^\/app\/trips\/([a-f0-9-]{36})$/i);
+  if (tripMatch) {
+    return (
+      <TripResults
+        tripId={tripMatch[1]!}
+        session={session}
+        health={health}
+        onBack={() => navigate("/app")}
+        onSave={(kind, refId, query) => void saveFavorite(kind, refId, query)}
+        onRemove={(id) => void removeFavorite(id)}
+        savingKey={savingKey}
+        onBuildItinerary={buildItinerary}
+        onConfirmed={onConfirmed}
+      />
+    );
+  }
+
+  if (path !== "/app" && path !== "/app/") {
+    return (
+      <Landing
+        signedIn
+        userName={session.auth.name}
+        health={health}
+        onPlan={() => navigate("/app")}
+        onLogin={() => navigate("/app")}
+        onSignup={() => navigate("/app")}
+        onDashboard={() => navigate("/app")}
+      />
+    );
+  }
+
   const tripNights = nightsBetween(brief.startDate, brief.endDate);
   const aiReady = health?.llm.reachable ?? false;
   const aiLabel = aiReady
@@ -346,7 +454,8 @@ export function App() {
           </div>
         </div>
         <p className="site-head__tagline">
-          Plan a trip across India in one page: choose a route and dates, then compare stays, flights and trains.
+          Plan a trip across India in one place: choose a route and dates, then review stays, ticket options and an
+          itinerary.
         </p>
         <div className="site-head__status">
           <span className="badge badge--warn">Demo data</span>
@@ -356,6 +465,10 @@ export function App() {
           >
             {aiLabel}
           </span>
+          <span className="site-head__user">{session.auth.name}</span>
+          <button type="button" className="link-button" onClick={() => void logOut()}>
+            Log out
+          </button>
         </div>
       </header>
 
@@ -365,8 +478,8 @@ export function App() {
             <p className="eyebrow">Start here</p>
             <h2 id="planner-heading">Where do you want to go?</h2>
             <p className="planner__lead">
-              Enter your route, dates and travellers. You will see stays, transport and a cost estimate on the same
-              page.
+              Enter your route, dates, travellers and budget. Your results open on their own page, with stays, ticket
+              options and a cost estimate.
             </p>
           </div>
 
@@ -481,6 +594,34 @@ export function App() {
                   }}
                 />
               </div>
+
+              <fieldset className="field field--full preferences">
+                <legend>What do you enjoy? (optional)</legend>
+                <div className="preference-chips">
+                  {INTEREST_OPTIONS.map((interest) => {
+                    const active = brief.interests.includes(interest);
+                    return (
+                      <button
+                        key={interest}
+                        type="button"
+                        className={`chip chip--small${active ? " chip--active" : ""}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          const interests = active
+                            ? brief.interests.filter((item) => item !== interest)
+                            : [...brief.interests, interest].slice(0, 6);
+                          updateBrief({ ...brief, interests });
+                        }}
+                      >
+                        {interest}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="field__help">
+                  Used to show matching demo highlights. Prices do not change.
+                </span>
+              </fieldset>
             </div>
 
             {planError && (
@@ -502,51 +643,98 @@ export function App() {
           </form>
         </section>
 
-        <section id="trip-results" className="results-area" aria-live="polite" aria-busy={planning}>
+        <div className="dashboard-status" aria-live="polite" aria-busy={planning}>
           {planning && <PlanLoading status={loadingStatus} />}
-          {!planning && plan && (
-            <Board
-              plan={plan}
-              session={session}
-              onSave={(kind, refId, query) => void saveFavorite(kind, refId, query)}
-              onRemove={(id) => void removeFavorite(id)}
-              savingKey={savingKey}
-              onBuildItinerary={buildItinerary}
-              onOpenBooking={setBookingStay}
-              onAsk={askFromBoard}
-              onEditTrip={() => document.getElementById("planner-heading")?.scrollIntoView({ block: "start" })}
-            />
-          )}
-          {!planning && !plan && (
-            <section className="start-panel" aria-labelledby="popular-heading">
-              <div className="section-head">
-                <h3 id="popular-heading">Popular places in the demo catalogue</h3>
-                <span className="section-head__rule" aria-hidden="true" />
-                <span className="muted">{destinations.length} places</span>
-              </div>
-              <div className="tiles">
-                {destinations.slice(0, 8).map((destination) => (
+        </div>
+
+        <section className="dashboard-panel" aria-labelledby="trips-heading">
+          <div className="section-head">
+            <h3 id="trips-heading">Your trips</h3>
+            <span className="section-head__rule" aria-hidden="true" />
+            <span className="muted">{session.trips.length} saved in this session</span>
+          </div>
+          {session.trips.length === 0 ? (
+            <div className="empty">
+              <p className="eyebrow">No trips yet</p>
+              <h4>Plan your first trip</h4>
+              <p>Fill the form above. A planned trip is kept here until the server restarts.</p>
+            </div>
+          ) : (
+            <ul className="trip-list">
+              {session.trips.map((trip) => (
+                <li key={trip.id}>
                   <button
-                    key={destination.id}
                     type="button"
-                    className="tile"
-                    onClick={() => {
-                      setDestinationQuery(`${destination.name}, ${destination.state}`);
-                      void planTrip(destination);
-                    }}
+                    className="trip-list__item"
+                    onClick={() => navigate(`/app/trips/${trip.id}`)}
                   >
-                    <span className="tile__name">{destination.name}</span>
-                    <span className="tile__place">{destination.state}</span>
-                    <span className="tile__tagline">{destination.tagline}</span>
-                    <span className="tile__price">from ₹{destination.fromNightly.toLocaleString("en-IN")} / night</span>
+                    <span className="trip-list__main">
+                      <strong>{trip.destinationName}</strong>
+                      <span className="muted">
+                        {trip.state} · {dateRange(trip.startDate, trip.endDate)} · {trip.travelers} traveller
+                        {trip.travelers === 1 ? "" : "s"}
+                      </span>
+                    </span>
+                    <span className="trip-list__side">
+                      {trip.estimateTotal ? <strong>{money(trip.currency, trip.estimateTotal)}</strong> : null}
+                      <span className="link-button">Open results →</span>
+                    </span>
                   </button>
-                ))}
-              </div>
-              <p className="fineprint">
-                Prices and availability are sample data. Choose a place to fill the form, then press “Plan my trip”.
-              </p>
-            </section>
+                </li>
+              ))}
+            </ul>
           )}
+        </section>
+
+        <section className="dashboard-panel ticket-panel" aria-labelledby="tickets-heading">
+          <div>
+            <p className="eyebrow">Ticket options</p>
+            <h3 id="tickets-heading">Flights and trains, in one place</h3>
+            <p>
+              Open a planned trip to review sample flight and train options with times and ₹ fares. These are demo
+              estimates, not live seats. Meridian cannot issue a ticket.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={session.trips.length === 0}
+            onClick={() => {
+              const latest = session.trips[0];
+              if (latest) navigate(`/app/trips/${latest.id}`);
+            }}
+          >
+            {session.trips.length > 0 ? "Review ticket options" : "Plan a trip first"}
+          </button>
+        </section>
+
+        <section className="start-panel" aria-labelledby="popular-heading">
+          <div className="section-head">
+            <h3 id="popular-heading">Popular places in the demo catalogue</h3>
+            <span className="section-head__rule" aria-hidden="true" />
+            <span className="muted">{destinations.length} places</span>
+          </div>
+          <div className="tiles">
+            {destinations.slice(0, 8).map((destination) => (
+              <button
+                key={destination.id}
+                type="button"
+                className="tile"
+                onClick={() => {
+                  setDestinationQuery(`${destination.name}, ${destination.state}`);
+                  void planTrip(destination);
+                }}
+              >
+                <span className="tile__name">{destination.name}</span>
+                <span className="tile__place">{destination.state}</span>
+                <span className="tile__tagline">{destination.tagline}</span>
+                <span className="tile__price">from ₹{destination.fromNightly.toLocaleString("en-IN")} / night</span>
+              </button>
+            ))}
+          </div>
+          <p className="fineprint">
+            Prices and availability are sample data. Choose a place to plan it straight away, or fill the form yourself.
+          </p>
         </section>
 
         <section id="assistant-panel" className="assistant" aria-labelledby="assistant-heading">
@@ -554,7 +742,7 @@ export function App() {
             <summary>
               <span>
                 <strong id="assistant-heading">Need help? Ask the AI planner</strong>
-                <span className="assistant__hint">Optional. The form above already plans your trip.</span>
+                <span className="assistant__hint">Optional. Answers use the same demo inventory and the same tools.</span>
               </span>
             </summary>
             {!aiReady && (
@@ -587,15 +775,6 @@ export function App() {
           {aiReady ? `AI: ${health?.llm.model}` : "AI: not connected"}
         </p>
       </footer>
-
-      {bookingStay && (
-        <BookingDialog
-          stay={bookingStay}
-          brief={brief}
-          onClose={() => setBookingStay(null)}
-          onConfirmed={onConfirmed}
-        />
-      )}
 
       {toast && (
         <div className={`toast toast--${toast.tone}`} role="status" aria-live="polite">

@@ -1,4 +1,5 @@
 import type {
+  AuthResponse,
   BookingQuote,
   BookingReceipt,
   ChatResponse,
@@ -10,6 +11,7 @@ import type {
   SavedItem,
   SessionState,
   TripBrief,
+  TripSummary,
 } from "../shared/types";
 
 export class ApiError extends Error {
@@ -74,7 +76,17 @@ export const api = {
     endDate: string;
     travelers: number;
     budgetPerNight?: number;
+    interests?: string[];
   }) => post<PlanResponse>("/api/plan", input),
+  trip: (id: string) => call<PlanResponse>(`/api/trips/${encodeURIComponent(id)}`),
+  trips: () => call<{ trips: TripSummary[] }>("/api/trips"),
+  auth: {
+    signup: (input: { name: string; email: string; password: string }) =>
+      post<AuthResponse>("/api/auth/signup", input),
+    login: (input: { email: string; password: string }) => post<AuthResponse>("/api/auth/login", input),
+    demo: () => post<AuthResponse>("/api/auth/demo", {}),
+    logout: () => post<{ ok: boolean }>("/api/auth/logout", {}),
+  },
   chat: (input: { message: string; brief: TripBrief; history: Array<{ role: "user" | "assistant"; content: string }> }) =>
     post<ChatResponse>("/api/chat", input),
   saveFavorite: (kind: FavoriteKind, refId: string, query: Query) =>

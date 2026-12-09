@@ -1,6 +1,6 @@
 # Meridian — India travel desk
 
-A simple travel-planning demo for trips inside India. A first-time visitor chooses a starting city, a destination, dates and travellers in one form, then sees demo stays, flights and trains, an INR cost estimate, a day-by-day itinerary, and a confirmation-gated booking preview.
+A simple travel-planning demo for trips inside India. A visitor lands on a public home page, signs in with a clearly labelled demo account, and opens a dashboard. There they choose a starting city, destination, dates, travellers, budget and interests. Results open on a dedicated page with demo stays, ticket options, an INR estimate, a day-by-day itinerary, and a confirmation-gated booking preview.
 
 The app never invents live prices or confirms a booking. All inventory is clearly labelled demo data. A real travel API can be connected through one provider adapter (see [Live provider contract](#live-provider-contract)).
 
@@ -10,12 +10,14 @@ The app never invents live prices or confirms a booking. All inventory is clearl
 
 ## What works end to end
 
-1. **Plan** — pick a starting city (Delhi, Mumbai, Bengaluru and others), type a destination, choose dates and travellers, press **Plan my trip**. The form is the main path; no account or extra screens.
-2. **Review** — stays, flights and trains in ₹ INR, plus a server-computed planning estimate. Every price is labelled demo data.
-3. **Itinerary** — build a day-by-day plan with IST times, practical notes and an optional stay. Saved plans stay in the session.
-4. **Save** — save a stay, a transport option or an itinerary. Saved items are re-priced from the catalogue on reload, not trusted from the client.
-5. **Booking preview** — shows the exact stay, dates, travellers, nightly rate, fee, taxes, total and terms. Confirmation needs a name and an explicit checkbox. The result is a **demo receipt** that says no reservation was made, unless a live booking API is configured and enabled.
-6. **Ask** *(optional)* — a collapsible assistant answers questions with the same validated tools. With no model endpoint it uses a labelled rule-based planner.
+1. **Landing** — `/` explains the trip planner and the safety rules, with **Plan a trip**, **Log in** and **Sign up** actions.
+2. **Demo account** — `/login` and `/signup` use in-memory demo accounts. Passwords are hashed with Argon2id. There is no email check, password reset or database, and the page says so. **Continue with the demo account** works without a password.
+3. **Plan** — the protected dashboard at `/app` takes a starting city (Delhi, Mumbai, Bengaluru and others), a destination, dates, travellers, an optional nightly budget and optional interests. Press **Plan my trip**.
+4. **Results** — a dedicated page at `/app/trips/:id` repeats the submitted details, then shows stays, labelled **ticket options** (flights and trains in ₹ INR), a server-computed estimate and an itinerary. **Edit trip details** returns to the dashboard.
+5. **Trips** — every plan is kept in the session and listed on the dashboard. Opening one re-runs the demo inventory with current rates. Trips are lost on restart.
+6. **Save** — save a stay, a transport option or an itinerary. Saved items are re-priced from the catalogue on reload, not trusted from the client.
+7. **Booking preview** — shows the exact stay, dates, travellers, nightly rate, fee, taxes, total and terms. Confirmation needs a name and an explicit checkbox. The result is a **demo receipt** that says no reservation was made, unless a live booking API is configured and enabled.
+8. **Ask** *(optional)* — a collapsible assistant answers questions with the same validated tools. With no model endpoint it uses a labelled rule-based planner.
 
 The catalogue covers 24 places across 20 states and union territories, including Rajasthan, Kerala, Goa, Maharashtra, Delhi (NCT), Uttar Pradesh, Uttarakhand, Himachal Pradesh, Ladakh, Karnataka, Punjab, West Bengal, Tamil Nadu, Puducherry, Gujarat, Jammu and Kashmir, Sikkim, Meghalaya, Odisha, and the Andaman and Nicobar Islands. Place names use standard English spellings; all times are IST (`Asia/Kolkata`) and all prices are INR.
 
@@ -121,6 +123,8 @@ Free-plan limits: 0.1 CPU / 512 MB, sleep after 15 minutes idle (~1 minute to wa
 ## Honesty and safety rules
 
 - **Prices come from the server.** The model writes prose only. It cannot book, save, fetch or claim a reservation.
+- **Pages are protected.** Planning, trips, chat, saved options, itineraries and booking routes require a signed-in session. Health, the session probe, destinations and the auth routes are public.
+- **Demo auth is not production-secure.** Passwords are Argon2id hashes in memory. There is no database, email verification or password reset. Say so in the demo.
 - **Demo data is labelled** on the page, in the assistant header, in tool notes and in the receipt.
 - **Confirmation is explicit.** A quote must be reviewed, then a name and checkbox are required. Quotes expire after 15 minutes and are single-use; an idempotency key makes retries safe.
 - **Model output is untrusted.** Replies are sanitised, capped and rendered as text. URLs and markup are stripped.
@@ -135,7 +139,9 @@ bun test
 bun run build
 ```
 
-81 tests across 7 files cover the tool allowlist and strict schemas, agent tool calling and fallback, booking gating and re-pricing, mock and remote provider adapters, text sanitising and timezones, itinerary generation, and configuration including the hosted-model provider.
+Tests across 8 files cover the tool allowlist and strict schemas, the absence of booking or payment tools, agent tool calling and fallback, form planning with preferences, demo accounts and password checks, booking gating and re-pricing, mock and remote provider adapters, text sanitising and timezones, itinerary generation, and configuration including the hosted-model provider. The exact count is printed by `bun test`.
+
+A short record of this review pass is in [`REVIEW-NOTES.md`](REVIEW-NOTES.md).
 
 ## Project map
 

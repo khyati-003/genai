@@ -1,12 +1,15 @@
 import path from "node:path";
 import type {
+  AuthResponse,
   BookingQuote,
   FavoriteKind,
   HealthStatus,
   PlanResponse,
   SavedItem,
   SessionState,
+  TripSummary,
 } from "../shared/types";
+import { AuthError, authStore } from "./auth";
 import { loadConfig } from "./config";
 import { runAgentTurn } from "./agent";
 import { BookingError, confirmBooking, createQuote } from "./booking";
@@ -37,7 +40,9 @@ import {
   favoriteRequestSchema,
   firstFieldErrors,
   itineraryRequestSchema,
+  loginRequestSchema,
   quoteRequestSchema,
+  signupRequestSchema,
 } from "./validation";
 
 const config = loadConfig();
@@ -45,7 +50,10 @@ const provider = createProvider(config);
 const llm = createLlmClient(config);
 const sessions = new SessionStore();
 const chatLimiter = new RateLimiter(12, 60_000);
+const authLimiter = new RateLimiter(10, 60_000);
 const apiLimiter = new RateLimiter(240, 60_000);
+const AUTH_NOTE =
+  "Demo account only. Accounts and trips live in memory and are lost when the server restarts. Do not reuse a real password.";
 const DIST_DIR = path.resolve(process.cwd(), "dist");
 
 function logEvent(event: string, fields: Record<string, unknown> = {}): void {
@@ -320,12 +328,80 @@ async function handleApi(request: Request, url: URL, server: Bun.Server<unknown>
 
     if (method === "GET" && pathname === "/api/session") {
       const state: SessionState = {
+        auth: ctx.session.authUser,
         brief: ctx.session.brief,
+        trips: ctx.session.trips,
         saved: ctx.session.saved,
         itineraries: ctx.session.itineraries,
         bookings: ctx.session.bookings,
       };
       return jsonResponse(state, 200, headers);
+    }
+
+    if (method === "POST" && (pathname === "/api/auth/signup" || pathname === "/api/auth/login" || pathname === "/api/auth/demo")) {
+      const authLimit = authLimiter.check(ctx.ip);
+      if (!authLimit.allowed) {
+        headers.set("Retry-After", String(authLimit.retryAfterSeconds));
+        const error = jsonError(429, "rate_limited", "Too many sign-in attempts. Wait a minute and try again.");
+        return jsonResponse(error.body, error.status, headers);
+      }
+
+      if (pathname === "/api/auth/demo") {
+        ctx.session.authUser = authStore.demoUser();
+        logEvent("auth.demo", { session: ctx.session.id, user: ctx.session.authUser.id });
+        const response: AuthResponse = { user: ctx.session.authUser, note: AUTH_NOTE };
+        return jsonResponse(response, 200, headers);
+      }
+
+      const body = await readJsonBody(request);
+      if (!body.ok) return jsonResponse({ error: { code: body.code, message: body.message } }, body.status, headers);
+      const schema = pathname === "/api/auth/signup" ? signupRequestSchema : loginRequestSchema;
+      const parsed = schema.safeParse(body.value);
+      if (!parsed.success) {
+        const error = jsonError(400, "invalid_request", "Check the highlighted fields.", firstFieldErrors(parsed.error));
+        return jsonResponse(error.body, error.status, headers);
+      }
+
+      try {
+        const user =
+          pathname === "/api/auth/signup"
+            ? await authStore.signUp(parsed.data as { name: string; email: string; password: string })
+            : await authStore.login(parsed.data as { email: string; password: string });
+        ctx.session.authUser = user;
+        logEvent(pathname === "/api/auth/signup" ? "auth.signup" : "auth.login", {
+          session: ctx.session.id,
+          user: user.id,
+        });
+        const response: AuthResponse = { user, note: AUTH_NOTE };
+        return jsonResponse(response, pathname === "/api/auth/signup" ? 201 : 200, headers);
+      } catch (error) {
+        if (error instanceof AuthError) {
+          const body = jsonError(error.status, error.code, error.message);
+          return jsonResponse(body.body, body.status, headers);
+        }
+        throw error;
+      }
+    }
+
+    if (method === "POST" && pathname === "/api/auth/logout") {
+      const userId = ctx.session.authUser?.id;
+      ctx.session.authUser = null;
+      ctx.session.trips = [];
+      ctx.session.tripRequests.clear();
+      ctx.session.saved = [];
+      ctx.session.itineraries = [];
+      ctx.session.bookings = [];
+      ctx.session.quotes.clear();
+      logEvent("auth.logout", { session: ctx.session.id, user: userId ?? null });
+      return jsonResponse({ ok: true }, 200, headers);
+    }
+
+    // Everything below needs an account. Health, session, destinations and the
+    // auth routes above stay public.
+    const PUBLIC_PATHS = new Set(["/api/destinations"]);
+    if (!ctx.session.authUser && !PUBLIC_PATHS.has(pathname)) {
+      const error = jsonError(401, "auth_required", "Sign in to plan a trip or open your saved trips.");
+      return jsonResponse(error.body, error.status, headers);
     }
 
     if (method === "GET" && pathname === "/api/destinations") {
@@ -347,6 +423,30 @@ async function handleApi(request: Request, url: URL, server: Bun.Server<unknown>
         return jsonResponse(error.body, error.status, headers);
       }
       ctx.session.brief = plan.brief;
+      const tripId = crypto.randomUUID();
+      const summary: TripSummary = {
+        id: tripId,
+        destinationId: plan.destination.id,
+        destinationName: plan.destination.name,
+        state: plan.destination.state,
+        origin: parsed.data.origin,
+        startDate: parsed.data.startDate,
+        endDate: parsed.data.endDate,
+        nights: nightsBetween(parsed.data.startDate, parsed.data.endDate),
+        travelers: parsed.data.travelers,
+        budgetPerNight: parsed.data.budgetPerNight ?? null,
+        interests: parsed.data.interests,
+        currency: plan.destination.currency,
+        estimateTotal: plan.estimate?.total ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      ctx.session.trips = capList([summary, ...ctx.session.trips], 20);
+      ctx.session.tripRequests.set(tripId, parsed.data);
+      while (ctx.session.tripRequests.size > 20) {
+        const oldest = ctx.session.tripRequests.keys().next().value;
+        if (oldest === undefined) break;
+        ctx.session.tripRequests.delete(oldest);
+      }
       logEvent("trip.plan", {
         session: ctx.session.id,
         destination: plan.destination.id,
@@ -354,6 +454,35 @@ async function handleApi(request: Request, url: URL, server: Bun.Server<unknown>
         travelers: parsed.data.travelers,
       });
       const response: PlanResponse = {
+        tripId,
+        destination: plan.destination,
+        stays: plan.stays,
+        transport: plan.transport,
+        estimate: plan.estimate,
+        brief: plan.brief,
+        notes: plan.notes,
+      };
+      return jsonResponse(response, 200, headers);
+    }
+
+    if (method === "GET" && pathname === "/api/trips") {
+      return jsonResponse({ trips: ctx.session.trips }, 200, headers);
+    }
+
+    if (method === "GET" && pathname.startsWith("/api/trips/")) {
+      const tripId = pathname.slice("/api/trips/".length);
+      if (!/^[a-f0-9-]{36}$/i.test(tripId)) {
+        const error = jsonError(404, "not_found", "That trip is not in this session.");
+        return jsonResponse(error.body, error.status, headers);
+      }
+      const request = ctx.session.tripRequests.get(tripId);
+      const plan = request ? await buildPlan(request as never, provider) : null;
+      if (!request || !plan) {
+        const error = jsonError(404, "not_found", "That trip is not in this session. Plan it again from the dashboard.");
+        return jsonResponse(error.body, error.status, headers);
+      }
+      const response: PlanResponse = {
+        tripId,
         destination: plan.destination,
         stays: plan.stays,
         transport: plan.transport,

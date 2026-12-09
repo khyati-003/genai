@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INTEREST_OPTIONS } from "../shared/types";
 import type { Destination, StayOption, TransportOption, TripBrief, TripEstimate } from "../shared/types";
 import { nightsBetween } from "./lib/dates";
 import { dailyAllowance, priceStay } from "./pricing";
@@ -19,6 +20,7 @@ export const planRequestSchema = z
     endDate: isoDateSchema,
     travelers: z.number().int().min(1).max(9).default(2),
     budgetPerNight: z.number().int().min(500).max(200_000).nullable().optional(),
+    interests: z.array(z.enum(INTEREST_OPTIONS)).max(6).default([]),
   })
   .strict()
   .refine((value) => nightsBetween(value.startDate, value.endDate) > 0, {
@@ -102,7 +104,7 @@ export async function buildPlan(input: PlanRequestInput, provider: TravelProvide
       endDate: input.endDate,
       travelers: input.travelers,
       budgetPerNight: input.budgetPerNight ?? null,
-      interests: [],
+      interests: input.interests,
     }),
   };
 
@@ -110,6 +112,17 @@ export async function buildPlan(input: PlanRequestInput, provider: TravelProvide
     "Prices, ratings and availability are demo data, not live inventory.",
     `All times are ${destination.timezoneLabel}.`,
   ];
+  if (input.interests.length > 0) {
+    const matched = destination.highlights
+      .filter((highlight) => (input.interests as string[]).includes(highlight.category))
+      .slice(0, 3)
+      .map((highlight) => highlight.title);
+    notes.push(
+      matched.length > 0
+        ? `Preference match (demo highlights): ${matched.join("; ")}.`
+        : "No demo highlight is tagged with those preferences yet. The stay and transport prices are unchanged.",
+    );
+  }
 
   return { destination, stays, transport, estimate, brief, notes };
 }

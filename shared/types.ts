@@ -7,6 +7,19 @@
 export type StayStyle = "budget" | "comfort" | "boutique" | "luxury";
 export type TransportMode = "flight" | "train";
 
+export const INTEREST_OPTIONS = [
+  "food",
+  "culture",
+  "nature",
+  "adventure",
+  "history",
+  "markets",
+  "wellness",
+  "art",
+] as const;
+
+export type InterestOption = (typeof INTEREST_OPTIONS)[number];
+
 export type HighlightCategory =
   | "food"
   | "culture"
@@ -250,8 +263,41 @@ export interface BookingReceipt {
   disclosure: string;
 }
 
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  /** Every account in this build is a demo account. */
+  demo: true;
+  createdAt: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+  note: string;
+}
+
+export interface TripSummary {
+  id: string;
+  destinationId: string;
+  destinationName: string;
+  state: string;
+  origin: string;
+  startDate: string;
+  endDate: string;
+  nights: number;
+  travelers: number;
+  budgetPerNight: number | null;
+  interests: string[];
+  currency: string;
+  estimateTotal: number | null;
+  createdAt: string;
+}
+
 export interface SessionState {
+  auth: AuthUser | null;
   brief: TripBrief;
+  trips: TripSummary[];
   saved: SavedItem[];
   itineraries: Itinerary[];
   bookings: BookingReceipt[];
@@ -276,9 +322,11 @@ export interface PlanRequest {
   endDate: string;
   travelers: number;
   budgetPerNight?: number | null;
+  interests?: string[];
 }
 
 export interface PlanResponse {
+  tripId: string;
   destination: Destination;
   stays: StayOption[];
   transport: TransportOption[];

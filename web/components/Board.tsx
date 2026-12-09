@@ -11,7 +11,7 @@ interface BoardProps {
   savingKey: string | null;
   onBuildItinerary: (destinationId: string, stayId?: string) => Promise<Itinerary | null>;
   onOpenBooking: (stay: StayOption) => void;
-  onAsk: (text: string) => void;
+  onAsk?: (text: string) => void;
   onEditTrip: () => void;
 }
 
@@ -90,6 +90,33 @@ export function Board({
         </li>
       </ul>
 
+      {brief.interests.length > 0 &&
+        (() => {
+          const matched = destination.highlights
+            .filter((highlight) => brief.interests.includes(highlight.category))
+            .slice(0, 3);
+          return (
+            <div className="trip-preferences">
+              <p className="fineprint">
+                You chose <strong>{brief.interests.join(", ")}</strong>.
+              </p>
+              {matched.length > 0 ? (
+                <div className="tags" aria-label="Matching demo highlights">
+                  {matched.map((highlight) => (
+                    <span key={highlight.title} className="tag">
+                      {highlight.title}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="fineprint">
+                  No demo highlight is tagged with those preferences yet. Your prices are unchanged.
+                </p>
+              )}
+            </div>
+          );
+        })()}
+
       {estimate && <EstimateCard estimate={estimate} />}
 
       {stays.length === 0 ? (
@@ -134,10 +161,14 @@ export function Board({
       {transport.length > 0 && (
         <section aria-labelledby="transport-heading">
           <div className="section-head">
-            <h3 id="transport-heading">Getting there</h3>
+            <h3 id="transport-heading">Ticket options</h3>
             <span className="section-head__rule" aria-hidden="true" />
-            <span className="muted">demo fares</span>
+            <span className="muted">demo fares · not bookable</span>
           </div>
+          <p className="fineprint">
+            Sample flight and train options for your dates. These are not real seats or live prices, and Meridian cannot
+            issue a ticket.
+          </p>
           <div className="cards cards--two">
             {transport.map((option) => (
               <TransportCard
@@ -159,9 +190,15 @@ export function Board({
         <div className="section-head">
           <h3 id="itinerary-heading">Day-by-day itinerary</h3>
           <span className="section-head__rule" aria-hidden="true" />
-          <button type="button" className="link-button" onClick={() => onAsk(`Tell me more about ${destination.name}.`)}>
-            Ask a question
-          </button>
+          {onAsk && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => onAsk(`Tell me more about ${destination.name}.`)}
+            >
+              Ask a question
+            </button>
+          )}
         </div>
 
         <form

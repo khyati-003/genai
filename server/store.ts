@@ -1,7 +1,9 @@
 import type {
+  AuthUser,
   BookingQuote,
   BookingReceipt,
   Itinerary,
+  PlanRequest,
   SavedItem,
   SessionState,
   TripBrief,
@@ -15,6 +17,9 @@ export interface Session extends SessionState {
   quotes: Map<string, BookingQuote>;
   consumedQuotes: Set<string>;
   idempotency: Map<string, BookingReceipt>;
+  authUser: AuthUser | null;
+  /** Trip requests kept so a planned trip can be reopened with fresh demo prices. */
+  tripRequests: Map<string, PlanRequest>;
 }
 
 /** Defaults for a new conversation: a 4-night trip three weeks out. */
@@ -48,13 +53,17 @@ export class SessionStore {
       id: crypto.randomUUID(),
       createdAt: now,
       expiresAt: now + this.ttlMs,
+      auth: null,
       brief: defaultBrief(new Date(now)),
+      trips: [],
       saved: [],
       itineraries: [],
       bookings: [],
       quotes: new Map(),
       consumedQuotes: new Set(),
       idempotency: new Map(),
+      authUser: null,
+      tripRequests: new Map(),
     };
     this.sessions.set(session.id, session);
     return session;

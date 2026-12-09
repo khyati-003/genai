@@ -86,6 +86,7 @@ export function ChatPanel({
             </p>
             <ul className="chat__facts">
               <li>Prices come from the inventory, never from the model.</li>
+              <li>Only four read-only tools are allowed. The assistant cannot book, pay or save.</li>
               <li>The form above is the main way to plan a trip.</li>
               <li>Demo data is labelled everywhere it appears.</li>
             </ul>

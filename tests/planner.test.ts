@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { buildItinerary } from "../server/itinerary";
 import { addDays, nightsBetween, offsetLabel, timeDifference, todayIso } from "../server/lib/dates";
+import { buildPlan, planRequestSchema } from "../server/plan";
 import { inferBrief, runHeuristicTurn } from "../server/planner/heuristic";
 import { mockProvider } from "../server/providers/mock";
 import { defaultBrief } from "../server/store";
@@ -39,6 +40,32 @@ describe("brief inference", () => {
   it("keeps a sane range when nothing is stated", () => {
     const brief = inferBrief("I want to go somewhere", defaultBrief(now), { now });
     expect(nightsBetween(brief.startDate, brief.endDate)).toBeGreaterThan(0);
+  });
+});
+
+describe("form planner", () => {
+  const base = {
+    origin: "Delhi",
+    destinationId: "jaipur",
+    startDate: start,
+    endDate: addDays(start, 4),
+    travelers: 2,
+  };
+
+  it("plans a trip and keeps the chosen preferences", async () => {
+    const plan = await buildPlan(planRequestSchema.parse({ ...base, interests: ["food", "history"] }), mockProvider);
+    expect(plan).not.toBeNull();
+    expect(plan!.brief.interests).toEqual(["food", "history"]);
+    expect(plan!.stays.length).toBeGreaterThan(0);
+    expect(plan!.transport.length).toBeGreaterThan(0);
+    expect(plan!.estimate?.total).toBeGreaterThan(0);
+    expect(plan!.notes.join(" ")).toContain("Preference");
+  });
+
+  it("rejects unknown preferences, bad budget and extra fields", () => {
+    expect(planRequestSchema.safeParse({ ...base, interests: ["time-travel"] }).success).toBe(false);
+    expect(planRequestSchema.safeParse({ ...base, budgetPerNight: 10 }).success).toBe(false);
+    expect(planRequestSchema.safeParse({ ...base, admin: true }).success).toBe(false);
   });
 });
 
