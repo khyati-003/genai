@@ -16,10 +16,7 @@ services:
       # its loopback default. PORT is set by Render and honoured by the app.
       - key: MERIDIAN_HOST
         value: 0.0.0.0
-      # A local Ollama daemon does not exist on Render. Leave these unset: the
-      # app then answers with its labelled heuristic planner. To use a model,
-      # point OLLAMA_BASE_URL at an Ollama-compatible host you control.
-      - key: OLLAMA_BASE_URL
-        sync: false
-      - key: OLLAMA_MODEL
-        sync: false
+      # No Ollama variables are set on purpose. A local Ollama daemon does not
+      # exist on Render, so the app answers with its labelled heuristic planner
+      # and the same validated tools. To use a real model, add OLLAMA_BASE_URL
+      # and OLLAMA_MODEL in the dashboard, pointing at a host you control.
