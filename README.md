@@ -17,7 +17,7 @@ The app never invents live prices or confirms a booking. All inventory is clearl
 5. **Booking preview** — shows the exact stay, dates, travellers, nightly rate, fee, taxes, total and terms. Confirmation needs a name and an explicit checkbox. The result is a **demo receipt** that says no reservation was made, unless a live booking API is configured and enabled.
 6. **Ask** *(optional)* — a collapsible assistant answers questions with the same validated tools. With no model endpoint it uses a labelled rule-based planner.
 
-The catalogue covers 24 places across 22 states and union territories, including Rajasthan, Kerala, Goa, Maharashtra, Delhi (NCT), Uttar Pradesh, Uttarakhand, Himachal Pradesh, Ladakh, Karnataka, Punjab, West Bengal, Tamil Nadu, Puducherry, Gujarat, Jammu and Kashmir, Sikkim, Meghalaya, Odisha, and the Andaman and Nicobar Islands. Place names use standard English spellings; all times are IST (`Asia/Kolkata`) and all prices are INR.
+The catalogue covers 24 places across 20 states and union territories, including Rajasthan, Kerala, Goa, Maharashtra, Delhi (NCT), Uttar Pradesh, Uttarakhand, Himachal Pradesh, Ladakh, Karnataka, Punjab, West Bengal, Tamil Nadu, Puducherry, Gujarat, Jammu and Kashmir, Sikkim, Meghalaya, Odisha, and the Andaman and Nicobar Islands. Place names use standard English spellings; all times are IST (`Asia/Kolkata`) and all prices are INR.
 
 ## Which integrations exist
 
