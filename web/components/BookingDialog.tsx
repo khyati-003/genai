@@ -233,7 +233,7 @@ export function BookingDialog({ stay, brief, onClose, onConfirmed }: BookingDial
                   </tbody>
                 </table>
                 <p className="fineprint">
-                  Quote {quote.quoteId.slice(0, 8)} · expires {relativeTime(quote.expiresAt)} · calculated server-side.
+                  Quote {quote.quoteId.slice(0, 8)} · {relativeTime(quote.expiresAt)} · calculated server-side.
                 </p>
               </section>
 

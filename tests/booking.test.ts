@@ -11,7 +11,7 @@ const checkIn = addDays(todayIso(), 20);
 const checkOut = addDays(checkIn, 4);
 const newSession = () => new SessionStore().create();
 
-async function quoteFor(session = newSession(), stayId = "lis-2", travelers = 2) {
+async function quoteFor(session = newSession(), stayId = "jai-2", travelers = 2) {
   return createQuote(session, { stayId, checkIn, checkOut, travelers }, { provider: mockProvider });
 }
 
@@ -27,16 +27,16 @@ describe("booking preview", () => {
   });
 
   it("refuses parties larger than the stay sleeps", async () => {
-    await expect(quoteFor(newSession(), "lis-1", 3)).rejects.toMatchObject({ code: "over_capacity" });
+    await expect(quoteFor(newSession(), "jai-1", 3)).rejects.toMatchObject({ code: "over_capacity" });
   });
 
   it("rejects past dates and inverted ranges", async () => {
     const session = newSession();
     await expect(
-      createQuote(session, { stayId: "lis-2", checkIn: addDays(todayIso(), -3), checkOut, travelers: 2 }, { provider: mockProvider }),
+      createQuote(session, { stayId: "jai-2", checkIn: addDays(todayIso(), -3), checkOut, travelers: 2 }, { provider: mockProvider }),
     ).rejects.toMatchObject({ code: "date_in_past" });
     await expect(
-      createQuote(session, { stayId: "lis-2", checkIn: checkOut, checkOut: checkIn, travelers: 2 }, { provider: mockProvider }),
+      createQuote(session, { stayId: "jai-2", checkIn: checkOut, checkOut: checkIn, travelers: 2 }, { provider: mockProvider }),
     ).rejects.toMatchObject({ code: "invalid_dates" });
   });
 });
@@ -105,7 +105,7 @@ describe("confirmation gating", () => {
     const start = new Date(Date.now() - 60 * 60 * 1000);
     const quote = await createQuote(
       session,
-      { stayId: "lis-2", checkIn: addDays(todayIso(), 25), checkOut: addDays(todayIso(), 29), travelers: 2 },
+      { stayId: "jai-2", checkIn: addDays(todayIso(), 25), checkOut: addDays(todayIso(), 29), travelers: 2 },
       { provider: mockProvider, now: () => start },
     );
     await expect(

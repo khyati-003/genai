@@ -66,11 +66,15 @@ export function ChatPanel({
     <section className="chat" aria-labelledby="chat-heading">
       <div className="chat__head">
         <div>
-          <p className="eyebrow">Concierge</p>
-          <h2 id="chat-heading">Plan by conversation</h2>
+          <p className="eyebrow">Assistant</p>
+          <h2 id="chat-heading">Ask about a trip</h2>
         </div>
-        <span className="badge badge--quiet" title={health?.ollama.detail ?? "Checking Ollama"}>
-          {health ? (health.ollama.reachable ? "Ollama online" : "Heuristic mode") : "Checking model"}
+        <span className="badge badge--quiet" title={health?.llm.detail ?? "Checking the model endpoint"}>
+          {health
+            ? health.llm.reachable
+              ? `${health.llm.provider === "openai" ? "Hosted model" : "Ollama"} online`
+              : "Rule-based mode"
+            : "Checking model"}
         </span>
       </div>
 
@@ -78,12 +82,11 @@ export function ChatPanel({
         {messages.length === 0 && (
           <div className="chat__intro">
             <p className="chat__intro-lead">
-              Tell me the shape of the trip — a place, a month, a budget, a mood. I&apos;ll look up options and show
-              exactly what the tools returned.
+              Ask about a place, a month, a budget or a mood. Answers use the same demo inventory as the form.
             </p>
             <ul className="chat__facts">
               <li>Prices come from the inventory, never from the model.</li>
-              <li>Booking is a separate, confirmation-gated step.</li>
+              <li>The form above is the main way to plan a trip.</li>
               <li>Demo data is labelled everywhere it appears.</li>
             </ul>
           </div>
@@ -102,7 +105,9 @@ export function ChatPanel({
               <>
                 <div className="bubble__meta">
                   <span className="bubble__label">
-                    {message.aiMode === "ollama" ? `AI summary${message.model ? ` · ${message.model}` : ""}` : "Heuristic planner"}
+                    {message.aiMode === "heuristic"
+                      ? "Rule-based planner"
+                      : `AI summary${message.model ? ` · ${message.model}` : ""}`}
                   </span>
                   {message.trace && message.trace.length > 0 && (
                     <button
@@ -173,14 +178,14 @@ export function ChatPanel({
           value={draft}
           onChange={(event) => onDraftChange(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="e.g. Four nights in Lisbon for two, food and design, under €200 a night"
+          placeholder="e.g. Four nights in Udaipur for two, food and design, under ₹4,000 a night"
           maxLength={1000}
           disabled={sending}
         />
         <div className="composer__foot">
           <span className="composer__hint">Enter to send · Shift+Enter for a new line</span>
           <button type="submit" className="button button--primary" disabled={sending || draft.trim().length === 0}>
-            {sending ? "Planning…" : "Ask Meridian"}
+            {sending ? "Thinking…" : "Ask"}
           </button>
         </div>
       </form>

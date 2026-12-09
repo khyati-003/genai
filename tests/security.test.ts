@@ -18,7 +18,7 @@ describe("text sanitising", () => {
   });
 
   it("removes tag-like markup while keeping normal punctuation", () => {
-    expect(sanitizeText("Hello <script>alert(1)</script> — <3 Lisbon")).toBe("Hello alert(1) — <3 Lisbon");
+    expect(sanitizeText("Hello <script>alert(1)</script> — <3 Jaipur")).toBe("Hello alert(1) — <3 Jaipur");
   });
 
   it("caps length and normalises whitespace", () => {
@@ -28,7 +28,7 @@ describe("text sanitising", () => {
   });
 
   it("accepts only real IANA timezones", () => {
-    expect(sanitizeTimezone("Europe/Lisbon")).toBe("Europe/Lisbon");
+    expect(sanitizeTimezone("Asia/Kolkata")).toBe("Asia/Kolkata");
     expect(sanitizeTimezone("../../etc/passwd")).toBeNull();
     expect(sanitizeTimezone("Not/AZone")).toBeNull();
     expect(sanitizeTimezone(undefined)).toBeNull();
@@ -54,7 +54,7 @@ describe("log hygiene", () => {
   });
 
   it("hashes tool args rather than logging them", () => {
-    const hash = hashArgs({ query: "Lisbon", passport: "X1234567" });
+    const hash = hashArgs({ query: "Jaipur", passport: "X1234567" });
     expect(hash).toHaveLength(12);
     expect(hash).not.toContain("passport");
   });

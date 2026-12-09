@@ -67,7 +67,7 @@ describe("tool argument validation", () => {
   it("rejects unknown fields (strict objects)", async () => {
     const result = await executeTool(
       "search_destinations",
-      { query: "Lisbon", includeSecrets: true },
+      { query: "Jaipur", includeSecrets: true },
       ctx,
     );
     expect(result.ok).toBe(false);
@@ -76,14 +76,14 @@ describe("tool argument validation", () => {
   it("rejects malformed dates and inverted ranges", async () => {
     const badDate = await executeTool(
       "search_stays",
-      { destinationId: "lisbon", checkIn: "2026-02-31", checkOut: end, travelers: 2 },
+      { destinationId: "jaipur", checkIn: "2026-02-31", checkOut: end, travelers: 2 },
       ctx,
     );
     expect(badDate.ok).toBe(false);
 
     const inverted = await executeTool(
       "search_stays",
-      { destinationId: "lisbon", checkIn: end, checkOut: start, travelers: 2 },
+      { destinationId: "jaipur", checkIn: end, checkOut: start, travelers: 2 },
       ctx,
     );
     expect(inverted.ok).toBe(false);
@@ -103,7 +103,7 @@ describe("tool argument validation", () => {
   it("rejects out-of-range traveller counts and oversized strings", async () => {
     const tooMany = await executeTool(
       "search_transport",
-      { destinationId: "lisbon", date: start, travelers: 12 },
+      { destinationId: "jaipur", date: start, travelers: 12 },
       ctx,
     );
     expect(tooMany.ok).toBe(false);
@@ -113,10 +113,10 @@ describe("tool argument validation", () => {
   });
 
   it("accepts a valid search and returns priced inventory", async () => {
-    const result = await executeTool("search_destinations", { query: "Lisbon", limit: 3 }, ctx);
+    const result = await executeTool("search_destinations", { query: "Jaipur", limit: 3 }, ctx);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.data.destinations?.[0]?.id).toBe("lisbon");
+      expect(result.data.destinations?.[0]?.id).toBe("jaipur");
       expect(result.data.destinations?.[0]?.fromNightly).toBeGreaterThan(0);
     }
   });
@@ -127,7 +127,7 @@ describe("tool argument validation", () => {
         throw new ProviderError("provider_unavailable", "Travel provider returned HTTP 500.");
       },
     });
-    const result = await executeTool("search_destinations", { query: "Lisbon" }, { provider: failing });
+    const result = await executeTool("search_destinations", { query: "Jaipur" }, { provider: failing });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.status).toBe("failed");
@@ -138,7 +138,7 @@ describe("tool argument validation", () => {
   it("computes a planning estimate server-side with a clear disclaimer", async () => {
     const result = await executeTool(
       "estimate_trip_cost",
-      { destinationId: "lisbon", checkIn: start, checkOut: end, travelers: 2 },
+      { destinationId: "jaipur", checkIn: start, checkOut: end, travelers: 2 },
       ctx,
     );
     expect(result.ok).toBe(true);

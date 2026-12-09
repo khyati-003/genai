@@ -1,11 +1,19 @@
 import path from "node:path";
-import type { BookingQuote, FavoriteKind, HealthStatus, SavedItem, SessionState } from "../shared/types";
+import type {
+  BookingQuote,
+  FavoriteKind,
+  HealthStatus,
+  PlanResponse,
+  SavedItem,
+  SessionState,
+} from "../shared/types";
 import { loadConfig } from "./config";
 import { runAgentTurn } from "./agent";
 import { BookingError, confirmBooking, createQuote } from "./booking";
 import { buildItinerary } from "./itinerary";
 import { isIsoDate, nightsBetween } from "./lib/dates";
-import { createOllamaClient } from "./llm";
+import { createLlmClient } from "./llm";
+import { buildPlan, planRequestSchema } from "./plan";
 import { priceStay } from "./pricing";
 import { createProvider } from "./providers";
 import { ProviderError, type TravelProvider } from "./providers/types";
@@ -34,7 +42,7 @@ import {
 
 const config = loadConfig();
 const provider = createProvider(config);
-const llm = createOllamaClient(config);
+const llm = createLlmClient(config);
 const sessions = new SessionStore();
 const chatLimiter = new RateLimiter(12, 60_000);
 const apiLimiter = new RateLimiter(240, 60_000);
@@ -82,7 +90,7 @@ function jsonResponse(body: unknown, status: number, headers: Headers): Response
 
 function money(currency: string, amount: number): string {
   try {
-    return new Intl.NumberFormat("en", {
+    return new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency,
       maximumFractionDigits: 0,
@@ -321,8 +329,39 @@ async function handleApi(request: Request, url: URL, server: Bun.Server<unknown>
     }
 
     if (method === "GET" && pathname === "/api/destinations") {
-      const destinations = await provider.searchDestinations({ query: "", limit: 8 });
+      const destinations = await provider.searchDestinations({ query: "", limit: 30 });
       return jsonResponse({ destinations }, 200, headers);
+    }
+
+    if (method === "POST" && pathname === "/api/plan") {
+      const body = await readJsonBody(request);
+      if (!body.ok) return jsonResponse({ error: { code: body.code, message: body.message } }, body.status, headers);
+      const parsed = planRequestSchema.safeParse(body.value);
+      if (!parsed.success) {
+        const error = jsonError(400, "invalid_request", "Trip details need attention.", firstFieldErrors(parsed.error));
+        return jsonResponse(error.body, error.status, headers);
+      }
+      const plan = await buildPlan(parsed.data, provider);
+      if (!plan) {
+        const error = jsonError(404, "not_found", "That destination is not in the demo catalogue.");
+        return jsonResponse(error.body, error.status, headers);
+      }
+      ctx.session.brief = plan.brief;
+      logEvent("trip.plan", {
+        session: ctx.session.id,
+        destination: plan.destination.id,
+        nights: nightsBetween(parsed.data.startDate, parsed.data.endDate),
+        travelers: parsed.data.travelers,
+      });
+      const response: PlanResponse = {
+        destination: plan.destination,
+        stays: plan.stays,
+        transport: plan.transport,
+        estimate: plan.estimate,
+        brief: plan.brief,
+        notes: plan.notes,
+      };
+      return jsonResponse(response, 200, headers);
     }
 
     if (method === "POST" && pathname === "/api/chat") {
@@ -488,7 +527,12 @@ async function getHealth(): Promise<HealthStatus> {
   const probe = await llm.probe();
   const value: HealthStatus = {
     ok: true,
-    ollama: { reachable: probe.reachable, model: config.ollamaModel, detail: probe.detail },
+    llm: {
+      provider: config.llmProvider,
+      reachable: probe.reachable,
+      model: config.llmModel,
+      detail: probe.detail,
+    },
     provider: { id: provider.meta.id, label: provider.meta.label, simulated: provider.meta.simulated },
     time: new Date().toISOString(),
   };
@@ -559,8 +603,9 @@ logEvent("server.started", {
   port: server.port,
   provider: provider.meta.id,
   simulated: provider.meta.simulated,
-  model: config.ollamaModel,
-  ollama: config.ollamaBaseUrl,
+  model: config.llmModel,
+  llmProvider: config.llmProvider,
+  llmBaseUrl: config.llmBaseUrl,
   builtClient: await Bun.file(path.join(DIST_DIR, "index.html")).exists(),
 });
 

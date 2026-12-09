@@ -1,7 +1,9 @@
+const LOCALE = "en-IN";
+
 export function money(currency: string, amount: number | null | undefined): string {
   if (amount === null || amount === undefined || !Number.isFinite(amount)) return "—";
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(LOCALE, {
       style: "currency",
       currency,
       maximumFractionDigits: 0,
@@ -13,7 +15,7 @@ export function money(currency: string, amount: number | null | undefined): stri
 
 export function dateLabel(iso: string, timezone?: string, withYear = false): string {
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    return new Intl.DateTimeFormat(LOCALE, {
       timeZone: timezone,
       day: "numeric",
       month: "short",
@@ -52,7 +54,7 @@ export function relativeTime(iso: string): string {
   const diffMinutes = Math.round((then - Date.now()) / 60_000);
   if (Math.abs(diffMinutes) < 1) return "just now";
   if (diffMinutes > 0 && diffMinutes <= 15) return `valid for ${diffMinutes} min`;
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" });
   if (Math.abs(diffMinutes) < 60) return rtf.format(diffMinutes, "minute");
   const hours = Math.round(diffMinutes / 60);
   if (Math.abs(hours) < 24) return rtf.format(hours, "hour");
@@ -71,4 +73,9 @@ export function addDays(iso: string, days: number): string {
   const date = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** Today in IST, so "today" matches the user's Indian calendar day. */
+export function todayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 }

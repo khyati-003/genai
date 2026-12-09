@@ -11,14 +11,14 @@ function dayItems(record: DestinationRecord, index: number, totalDays: number): 
       return {
         slot,
         title: "Arrive and settle in",
-        detail: `Check-in is usually from 15:00. Drop bags, buy a transit card, and keep the first afternoon light. Local time in ${record.name}: ${record.timezoneLabel}.`,
+        detail: `Check-in is usually from 14:00. Drop bags, buy water, and keep the first afternoon light. ${record.name} runs on ${record.timezoneLabel}.`,
       };
     }
     if (index === totalDays - 1 && slot === "Evening") {
       return {
         slot,
         title: "Pack and plan the exit",
-        detail: "Check out by 11:00. Confirm tomorrow's transfer and leave time for passport control or station queues.",
+        detail: "Check out by 11:00. Confirm the airport or station transfer and leave time for traffic and security queues.",
       };
     }
     const highlight = highlights[(index * SLOTS.length + slotIndex) % highlights.length]!;
@@ -58,7 +58,7 @@ export function buildItinerary(input: {
       items: dayItems(record, index, dayCount),
       note:
         index === 0
-          ? `Jet-lag tip: get daylight within an hour of landing and eat at local dinner time.`
+          ? "Travel-day tip: keep the first day light and confirm the transfer time with your stay."
           : index === dayCount - 1
             ? "Last full day — book any timed entry you still want tonight."
             : null,
@@ -67,8 +67,8 @@ export function buildItinerary(input: {
 
   const notes = [
     "Generated from demo catalogue data. Opening hours, closures and availability are not verified — check official sources before you travel.",
-    `Currency: ${destination.practical.currency}. Cards are widely accepted, but keep some cash for markets.`,
-    `Plugs: ${destination.practical.plug}. Pack an adapter.`,
+    `Currency: ${destination.practical.currency}. Cards and UPI are widely accepted, but keep some cash for small shops.`,
+    `Plugs: ${destination.practical.plug}. Most Indian sockets also take two-pin plugs; pack an adapter for earthed devices.`,
     `Tipping: ${destination.practical.tipping}`,
     `Getting around: ${destination.practical.gettingAround}`,
   ];

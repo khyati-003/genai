@@ -23,8 +23,8 @@ describe("brief inference", () => {
   });
 
   it("resolves a known destination and interests", () => {
-    const brief = inferBrief("Somewhere warm with good food — maybe Lisbon?", defaultBrief(now), { now });
-    expect(brief.destination).toBe("Lisbon");
+    const brief = inferBrief("Somewhere warm with good food — maybe Jaipur?", defaultBrief(now), { now });
+    expect(brief.destination).toBe("Jaipur");
     expect(brief.interests).toContain("food");
     expect(brief.interests).toContain("warm");
   });
@@ -45,13 +45,13 @@ describe("brief inference", () => {
 describe("heuristic fallback", () => {
   it("prices a destination through the validated tool path", async () => {
     const outcome = await runHeuristicTurn({
-      message: "4 nights in Lisbon for 2 adults, food and design",
+      message: "4 nights in Jaipur for 2 adults, food and design",
       brief: defaultBrief(now),
       provider: mockProvider,
       now,
     });
-    expect(outcome.brief.destination).toBe("Lisbon");
-    expect(outcome.results.destinations[0]?.id).toBe("lisbon");
+    expect(outcome.brief.destination).toBe("Jaipur");
+    expect(outcome.results.destinations[0]?.id).toBe("jaipur");
     expect(outcome.results.stays.length).toBeGreaterThan(0);
     expect(outcome.results.transport.length).toBeGreaterThan(0);
     expect(outcome.trace.every((entry) => entry.status === "ok")).toBe(true);
@@ -65,7 +65,7 @@ describe("heuristic fallback", () => {
       provider: mockProvider,
       now,
     });
-    expect(outcome.reply).toContain("demo inventory");
+    expect(outcome.reply).toContain("demo catalogue");
     expect(outcome.results.destinations.length).toBeGreaterThan(0);
     expect(outcome.results.destinations.map((destination) => destination.name)).not.toContain("Paris");
   });
@@ -77,7 +77,7 @@ describe("heuristic fallback", () => {
       },
     });
     const outcome = await runHeuristicTurn({
-      message: "Lisbon in May",
+      message: "Jaipur in May",
       brief: defaultBrief(now),
       provider: failing,
       now,
@@ -90,12 +90,12 @@ describe("heuristic fallback", () => {
 
 describe("itinerary builder", () => {
   const itinerary = buildItinerary({
-    destinationId: "lisbon",
+    destinationId: "jaipur",
     checkIn: start,
     checkOut: addDays(start, 4),
     travelers: 2,
-    stay: { id: "lis-2", name: "Pensão Tejo", neighborhood: "Baixa", nightlyRate: 176 },
-    estimatedStayTotal: 790,
+    stay: { id: "jai-2", name: "Hotel Jal Mahal View", neighborhood: "Amer Road", nightlyRate: 3600 },
+    estimatedStayTotal: 16300,
     originTimezone: "Asia/Tokyo",
     now,
   });
@@ -105,7 +105,7 @@ describe("itinerary builder", () => {
     expect(itinerary!.days).toHaveLength(4);
     expect(itinerary!.days[0]?.date).toBe(start);
     expect(itinerary!.days[0]?.localOffset).toMatch(/GMT/);
-    expect(itinerary!.timezone).toBe("Europe/Lisbon");
+    expect(itinerary!.timezone).toBe("Asia/Kolkata");
     expect(itinerary!.timeDifference).toContain("behind");
     expect(offsetLabel("Asia/Tokyo", start)).toMatch(/GMT\+9/);
   });
@@ -120,7 +120,7 @@ describe("itinerary builder", () => {
 
   it("refuses impossible date ranges", () => {
     expect(
-      buildItinerary({ destinationId: "lisbon", checkIn: start, checkOut: start, travelers: 2 }),
+      buildItinerary({ destinationId: "jaipur", checkIn: start, checkOut: start, travelers: 2 }),
     ).toBeNull();
     expect(
       buildItinerary({ destinationId: "atlantis", checkIn: start, checkOut: addDays(start, 2), travelers: 2 }),
@@ -128,7 +128,7 @@ describe("itinerary builder", () => {
   });
 
   it("computes time differences for identical zones as null or zero-free", () => {
-    expect(timeDifference("Europe/Lisbon", null, start)).toBeNull();
-    expect(timeDifference("Europe/Lisbon", "Europe/Lisbon", start)).toBeNull();
+    expect(timeDifference("Asia/Kolkata", null, start)).toBeNull();
+    expect(timeDifference("Asia/Kolkata", "Asia/Kolkata", start)).toBeNull();
   });
 });

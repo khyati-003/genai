@@ -7,9 +7,10 @@ import { defaultBrief } from "../server/store";
 
 const start = addDays(todayIso(), 30);
 const end = addDays(start, 4);
-const brief = { ...defaultBrief(), destination: "Lisbon", startDate: start, endDate: end, travelers: 2 };
+const brief = { ...defaultBrief(), destination: "Jaipur", startDate: start, endDate: end, travelers: 2 };
 
 class FakeLlm implements LlmClient {
+  readonly provider = "ollama" as const;
   readonly model = "fake-model";
   calls = 0;
   seen: LlmMessage[][] = [];
@@ -26,7 +27,7 @@ class FakeLlm implements LlmClient {
   }
 }
 
-const turn = (llm: LlmClient | null, message = "Four nights in Lisbon for two") =>
+const turn = (llm: LlmClient | null, message = "Four nights in Jaipur for two") =>
   runAgentTurn({ message, brief, history: [], provider: mockProvider, llm, now: new Date() });
 
 describe("agent tool calling", () => {
@@ -34,10 +35,10 @@ describe("agent tool calling", () => {
     const llm = new FakeLlm([
       {
         content: "",
-        toolCalls: [{ name: "search_destinations", arguments: { query: "Lisbon", limit: 2 } }],
+        toolCalls: [{ name: "search_destinations", arguments: { query: "Jaipur", limit: 2 } }],
       },
       {
-        content: "Lisbon has four demo stays from €118 a night. These are demo prices.",
+        content: "Jaipur has four demo stays from €118 a night. These are demo prices.",
         toolCalls: [],
       },
     ]);
@@ -46,11 +47,11 @@ describe("agent tool calling", () => {
     expect(response.model).toBe("fake-model");
     expect(response.toolTrace[0]?.tool).toBe("search_destinations");
     expect(response.toolTrace[0]?.status).toBe("ok");
-    expect(response.results.destinations[0]?.id).toBe("lisbon");
+    expect(response.results.destinations[0]?.id).toBe("jaipur");
     // The agent completes stays and transport through the same validated tools.
     expect(response.results.stays.length).toBeGreaterThan(0);
     expect(response.toolTrace.some((entry) => entry.tool === "search_stays" && entry.status === "ok")).toBe(true);
-    expect(response.reply).toContain("118");
+    expect(response.reply).toContain("1,850");
   });
 
   it("rejects a model-invented tool and tells the model why", async () => {
@@ -71,7 +72,7 @@ describe("agent tool calling", () => {
       {
         content: "",
         toolCalls: [
-          { name: "search_stays", arguments: { destinationId: "lisbon", checkIn: start, checkOut: end, travelers: 2, admin: true } },
+          { name: "search_stays", arguments: { destinationId: "jaipur", checkIn: start, checkOut: end, travelers: 2, admin: true } },
         ],
       },
       { content: "I need to correct that request.", toolCalls: [] },
@@ -83,15 +84,15 @@ describe("agent tool calling", () => {
 
   it("does not let a tool result smuggle a second tool execution", async () => {
     const llm = new FakeLlm([
-      { content: "", toolCalls: [{ name: "search_destinations", arguments: { query: "Lisbon" } }] },
-      { content: "", toolCalls: [{ name: "search_destinations", arguments: { query: "Kyoto" } }] },
+      { content: "", toolCalls: [{ name: "search_destinations", arguments: { query: "Jaipur" } }] },
+      { content: "", toolCalls: [{ name: "search_destinations", arguments: { query: "Udaipur" } }] },
       { content: "Here are the options from the tools.", toolCalls: [] },
     ]);
     const response = await turn(llm);
     const destinationSearches = response.toolTrace.filter((entry) => entry.tool === "search_destinations");
     expect(destinationSearches).toHaveLength(2);
     expect(destinationSearches.every((entry) => entry.status === "ok")).toBe(true);
-    expect(response.results.destinations.map((destination) => destination.id).sort()).toEqual(["kyoto", "lisbon"]);
+    expect(response.results.destinations.map((destination) => destination.id).sort()).toEqual(["jaipur", "udaipur"]);
   });
 
   it("honours the tool-call budget under a looping model", async () => {
@@ -99,9 +100,9 @@ describe("agent tool calling", () => {
       Array.from({ length: 8 }, () => ({
         content: "",
         toolCalls: [
-          { name: "search_destinations", arguments: { query: "Lisbon" } },
-          { name: "search_stays", arguments: { destinationId: "lisbon", checkIn: start, checkOut: end, travelers: 2 } },
-          { name: "search_transport", arguments: { destinationId: "lisbon", date: start, travelers: 2 } },
+          { name: "search_destinations", arguments: { query: "Jaipur" } },
+          { name: "search_stays", arguments: { destinationId: "jaipur", checkIn: start, checkOut: end, travelers: 2 } },
+          { name: "search_transport", arguments: { destinationId: "jaipur", date: start, travelers: 2 } },
         ],
       })),
     );
@@ -132,11 +133,11 @@ describe("agent tool calling", () => {
       },
       { content: "The tool returned an error, so I cannot help.", toolCalls: [] },
     ]);
-    const response = await turn(llm, "Four nights in Lisbon for two, food and design");
+    const response = await turn(llm, "Four nights in Jaipur for two, food and design");
     expect(response.toolTrace[0]?.status).toBe("rejected");
     expect(response.results.stays.length).toBeGreaterThan(0);
     expect(response.results.transport.length).toBeGreaterThan(0);
-    expect(response.brief.destination).toBe("Lisbon");
+    expect(response.brief.destination).toBe("Jaipur");
     expect(response.warnings.some((warning) => warning.includes("local validated planner"))).toBe(true);
     expect(response.reply).toContain("demo");
     expect(response.reply).not.toContain("cannot help");
@@ -144,26 +145,26 @@ describe("agent tool calling", () => {
 
   it("falls back to the heuristic planner when Ollama fails", async () => {
     const llm = new FakeLlm([new LlmError("timeout", "Ollama did not respond in time.")]);
-    const response = await turn(llm, "4 nights in Lisbon for 2 adults, food and design");
+    const response = await turn(llm, "4 nights in Jaipur for 2 adults, food and design");
     expect(response.aiMode).toBe("heuristic");
-    expect(response.warnings.some((warning) => warning.includes("heuristic"))).toBe(true);
-    expect(response.results.destinations[0]?.id).toBe("lisbon");
+    expect(response.warnings.some((warning) => warning.includes("rule-based"))).toBe(true);
+    expect(response.results.destinations[0]?.id).toBe("jaipur");
     expect(response.results.stays.length).toBeGreaterThan(0);
-    expect(response.brief.destination).toBe("Lisbon");
+    expect(response.brief.destination).toBe("Jaipur");
   });
 
   it("explains when no model is configured but still answers with validated tools", async () => {
     const response = await turn(null);
     expect(response.aiMode).toBe("heuristic");
-    expect(response.warnings[0]).toContain("not configured");
+    expect(response.warnings[0]).toContain("configured");
     expect(response.toolTrace.length).toBeGreaterThan(0);
   });
 });
 
 describe("reply cleaning", () => {
   it("strips bidi controls and markdown links", () => {
-    expect(cleanReply("hello \u202Eworld https://x.test [Lisbon](https://x.test)")).toBe(
-      "hello world [link removed] Lisbon",
+    expect(cleanReply("hello \u202Eworld https://x.test [Jaipur](https://x.test)")).toBe(
+      "hello world [link removed] Jaipur",
     );
   });
 });

@@ -1,9 +1,9 @@
 {
-  "name": "meridian-travel-desk",
+  "name": "meridian-india-travel-desk",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Meridian — a travel planning and booking-preview assistant with an Ollama LLM, typed tool calling, and a mock-first provider adapter.",
+  "description": "Meridian — a simple India travel planner with INR prices, a form-first flow, an optional Ollama or hosted LLM, and a mock-first provider adapter.",
   "scripts": {
     "dev": "bun run --hot server/index.ts",
     "dev:web": "bun --bun vite",

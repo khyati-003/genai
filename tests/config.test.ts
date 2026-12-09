@@ -5,8 +5,10 @@ describe("environment configuration", () => {
   it("uses local defaults with no environment at all", () => {
     const config = loadConfig({});
     expect(config.port).toBe(8787);
-    expect(config.ollamaBaseUrl).toBe("http://127.0.0.1:11434");
-    expect(config.ollamaModel).toBe("llama3.2");
+    expect(config.llmProvider).toBe("ollama");
+    expect(config.llmBaseUrl).toBe("http://127.0.0.1:11434");
+    expect(config.llmModel).toBe("llama3.2");
+    expect(config.llmApiKey).toBeUndefined();
     expect(config.travelApiBaseUrl).toBeUndefined();
     expect(config.travelApiBookingEnabled).toBe(false);
   });
@@ -24,7 +26,31 @@ describe("environment configuration", () => {
   });
 
   it("reads the model name from the environment, never hard-coded", () => {
-    expect(loadConfig({ OLLAMA_MODEL: "qwen2.5:7b" }).ollamaModel).toBe("qwen2.5:7b");
+    expect(loadConfig({ OLLAMA_MODEL: "qwen2.5:7b" }).llmModel).toBe("qwen2.5:7b");
+    expect(loadConfig({ LLM_MODEL: "llama3.1:8b" }).llmModel).toBe("llama3.1:8b");
+  });
+
+  it("supports an authenticated OpenAI-compatible endpoint", () => {
+    const config = loadConfig({
+      LLM_PROVIDER: "openai",
+      LLM_BASE_URL: "https://models.example.test/v1",
+      LLM_MODEL: "small-model",
+      LLM_API_KEY: "test-key-value",
+    });
+    expect(config.llmProvider).toBe("openai");
+    expect(config.llmBaseUrl).toBe("https://models.example.test/v1");
+    expect(config.llmModel).toBe("small-model");
+    expect(config.llmApiKey).toBe("test-key-value");
+  });
+
+  it("refuses an OpenAI provider without a base URL, model or key", () => {
+    expect(() => loadConfig({ LLM_PROVIDER: "openai" })).toThrow(
+      /LLM_BASE_URL, LLM_MODEL, LLM_API_KEY required/,
+    );
+  });
+
+  it("accepts an optional bearer key for a protected Ollama endpoint", () => {
+    expect(loadConfig({ OLLAMA_API_KEY: "proxy-token" }).llmApiKey).toBe("proxy-token");
   });
 
   it("fails without echoing secret values when the config is invalid", () => {

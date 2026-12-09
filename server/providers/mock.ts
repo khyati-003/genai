@@ -67,15 +67,19 @@ function generateTransport(
   const options: TransportOption[] = [];
   const originLabel = origin?.trim() || "Your city";
   const minutes = record.transport.flightMinutes;
-  const baseFare = Math.round((55 + minutes * 0.42) * jitter(`${record.id}-${date}`));
+  // Demo domestic fare in INR: a fixed component plus time in the air.
+  const baseFare = Math.round(
+    (2200 + minutes * 22) * jitter(`${record.id}-${date}-${originLabel.toLowerCase()}`),
+  );
 
   if (mode !== "train") {
     record.transport.carriers.slice(0, 3).forEach((carrier, index) => {
       const multiplier = [1, 0.86, 1.24][index] ?? 1;
-      const fare = Math.max(39, Math.round(baseFare * multiplier));
+      const fare = Math.max(1800, Math.round(baseFare * multiplier));
       const departHour = 6 + index * 5;
       const depart = `${String(departHour).padStart(2, "0")}:${index === 1 ? "45" : "15"}`;
-      const arrival = new Date(Date.UTC(2020, 0, 1, departHour, (index === 1 ? 45 : 15) + minutes));
+      const duration = minutes + index * 55;
+      const arrival = new Date(Date.UTC(2020, 0, 1, departHour, (index === 1 ? 45 : 15) + duration));
       options.push({
         id: `tr-${record.id}-flight-${index + 1}`,
         destinationId: record.id,
@@ -83,27 +87,28 @@ function generateTransport(
         currency: record.currency,
         mode: "flight",
         carrier,
-        service: `Flight ${record.transport.hub}${index === 1 ? " · 1 stop" : " · direct"}`,
+        service: `${index === 1 ? "1 stop" : "Direct"} · demo schedule`,
         originLabel,
         destinationLabel: `${record.transport.hubName} (${record.transport.hub})`,
         date,
         departLocal: depart,
         arriveLocal: `${String(arrival.getUTCHours()).padStart(2, "0")}:${String(arrival.getUTCMinutes()).padStart(2, "0")}`,
-        durationMinutes: minutes + index * 55,
+        durationMinutes: duration,
         stops: index === 1 ? 1 : 0,
         pricePerTraveler: fare,
         travelers,
         total: fare * travelers,
         carbonKg: Math.round((minutes / 60) * 92 * travelers),
-        note: "Demo fare. Cabin bags only; seat and baggage fees are not included.",
+        note: "Demo fare in INR. Cabin bag only; seat and baggage fees are not included.",
       });
     });
   }
 
   if (record.transport.trainMinutes && mode !== "flight") {
-    const fare = Math.max(29, Math.round(baseFare * 0.62));
+    const fare = Math.max(450, Math.round(baseFare * 0.45));
     const hours = Math.floor(record.transport.trainMinutes / 60);
     const mins = record.transport.trainMinutes % 60;
+    const trainArrival = new Date(Date.UTC(2020, 0, 1, 8, 20 + record.transport.trainMinutes));
     options.push({
       id: `tr-${record.id}-train-1`,
       destinationId: record.id,
@@ -111,19 +116,19 @@ function generateTransport(
       currency: record.currency,
       mode: "train",
       carrier: record.transport.trainCarrier ?? "Regional rail",
-      service: `Rail · ${hours}h ${String(mins).padStart(2, "0")}m`,
+      service: `Rail · ${hours}h ${String(mins).padStart(2, "0")}m · demo schedule`,
       originLabel,
       destinationLabel: `${record.name} central station`,
       date,
       departLocal: "08:20",
-      arriveLocal: `${String(8 + hours).padStart(2, "0")}:${String(20 + mins).padStart(2, "0")}`,
+      arriveLocal: `${String(trainArrival.getUTCHours()).padStart(2, "0")}:${String(trainArrival.getUTCMinutes()).padStart(2, "0")}`,
       durationMinutes: record.transport.trainMinutes,
       stops: 1,
       pricePerTraveler: fare,
       travelers,
       total: fare * travelers,
       carbonKg: Math.round((record.transport.trainMinutes / 60) * 14 * travelers),
-      note: "Demo fare. Seat reservation included; passport checks on some routes.",
+      note: "Demo fare in INR. Seat reservation included; carry a photo ID.",
     });
   }
 
@@ -150,7 +155,7 @@ export class MockTravelProvider implements TravelProvider {
     const scored = DESTINATIONS.map((record) => ({ record, score: scoreDestination(record, tokens, interests) }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score || (a.record.stays[0]?.nightlyRate ?? 0) - (b.record.stays[0]?.nightlyRate ?? 0))
-      .slice(0, Math.min(Math.max(limit, 1), 8));
+      .slice(0, Math.min(Math.max(limit, 1), 30));
     return scored.map((entry) => toDestination(entry.record));
   }
 

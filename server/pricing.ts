@@ -13,13 +13,14 @@ export function priceStay(stay: StayOption): {
   return { subtotal, cleaningFee, taxes, total: subtotal + cleaningFee + taxes };
 }
 
+// Daily food and local transport allowance in INR, per traveller.
 const DAILY_ALLOWANCE: Record<string, number> = {
-  $: 45,
-  $$: 65,
-  $$$: 95,
-  $$$$: 140,
+  $: 1200,
+  $$: 1800,
+  $$$: 2600,
+  $$$$: 3800,
 };
 
 export function dailyAllowance(priceBand: string): number {
-  return DAILY_ALLOWANCE[priceBand] ?? 70;
+  return DAILY_ALLOWANCE[priceBand] ?? 1800;
 }

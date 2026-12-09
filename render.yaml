@@ -1,4 +1,4 @@
-# Render Blueprint for Meridian.
+# Render Blueprint for Meridian (India travel desk).
 # Deploy: Dashboard -> New -> Blueprint -> pick this repo. Render reads this file.
 # Free plan: 0.1 CPU / 512 MB RAM, sleeps after 15 minutes of idle traffic.
 services:
@@ -16,7 +16,10 @@ services:
       # its loopback default. PORT is set by Render and honoured by the app.
       - key: MERIDIAN_HOST
         value: 0.0.0.0
-      # No Ollama variables are set on purpose. A local Ollama daemon does not
-      # exist on Render, so the app answers with its labelled heuristic planner
-      # and the same validated tools. To use a real model, add OLLAMA_BASE_URL
-      # and OLLAMA_MODEL in the dashboard, pointing at a host you control.
+      # No model variables are set on purpose. A local Ollama daemon does not
+      # exist on Render. The app then answers with its labelled rule-based
+      # planner. To use a model, add these in the dashboard:
+      #   LLM_PROVIDER=openai, LLM_BASE_URL, LLM_MODEL, LLM_API_KEY
+      # or, for a hosted Ollama you control:
+      #   OLLAMA_BASE_URL, OLLAMA_MODEL, and OLLAMA_API_KEY if it needs auth.
+      # Set keys with "sync: false" / secret values; never commit them.

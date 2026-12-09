@@ -30,16 +30,14 @@ export function DestinationCard({
   return (
     <article className="card card--destination" aria-labelledby={`dest-${destination.id}`}>
       <div className="card__top">
-        <span className={`monogram monogram--${destination.region.split(" ")[0]?.toLowerCase() ?? "world"}`} aria-hidden="true">
+        <span className="monogram" aria-hidden="true">
           {monogram(destination.name)}
         </span>
         <div className="card__title">
           <p className="eyebrow">
-            {destination.region} · {destination.bestMonths.slice(0, 3).join(" / ")}
+            {destination.state} · {destination.bestMonths.slice(0, 3).join(" / ")}
           </p>
-          <h3 id={`dest-${destination.id}`}>
-            {destination.name} <span className="muted">· {destination.country}</span>
-          </h3>
+          <h3 id={`dest-${destination.id}`}>{destination.name}</h3>
           <p className="card__tagline">{destination.tagline}</p>
         </div>
         <div className="card__price">
@@ -188,7 +186,7 @@ export function TransportCard({
       <div className="route">
         <div>
           <strong>{option.departLocal}</strong>
-          <span>{option.originLabel}</span>
+          <span>{option.originLabel} · IST</span>
         </div>
         <div className="route__line" aria-hidden="true">
           <span />
@@ -197,7 +195,7 @@ export function TransportCard({
         </div>
         <div>
           <strong>{option.arriveLocal}</strong>
-          <span>{option.destinationLabel}</span>
+          <span>{option.destinationLabel} · IST</span>
         </div>
       </div>
 

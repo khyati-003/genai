@@ -16,6 +16,7 @@ const destinationSchema = z
     id: z.string().min(1).max(80),
     name: z.string().min(1).max(120),
     country: z.string().min(1).max(120),
+    state: z.string().min(1).max(120).default("India"),
     region: z.string().min(1).max(120),
     tagline: z.string().max(200),
     description: z.string().max(1200),

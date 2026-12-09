@@ -15,7 +15,11 @@ export type HighlightCategory =
   | "nightlife"
   | "wellness"
   | "hiking"
-  | "markets";
+  | "markets"
+  | "history"
+  | "spiritual"
+  | "adventure"
+  | "art";
 
 export interface Highlight {
   title: string;
@@ -35,6 +39,8 @@ export interface Destination {
   id: string;
   name: string;
   country: string;
+  /** State or union territory, shown as "Goa" or "Delhi (NCT)". */
+  state: string;
   region: string;
   tagline: string;
   description: string;
@@ -139,7 +145,7 @@ export interface SearchResults {
   notes: string[];
 }
 
-export type AiMode = "ollama" | "heuristic";
+export type AiMode = "ollama" | "openai" | "heuristic";
 
 export interface ChatResponse {
   reply: string;
@@ -253,9 +259,32 @@ export interface SessionState {
 
 export interface HealthStatus {
   ok: boolean;
-  ollama: { reachable: boolean; model: string; detail: string };
+  llm: {
+    provider: "ollama" | "openai" | "none";
+    reachable: boolean;
+    model: string | null;
+    detail: string;
+  };
   provider: { id: string; label: string; simulated: boolean };
   time: string;
+}
+
+export interface PlanRequest {
+  origin: string;
+  destinationId: string;
+  startDate: string;
+  endDate: string;
+  travelers: number;
+  budgetPerNight?: number | null;
+}
+
+export interface PlanResponse {
+  destination: Destination;
+  stays: StayOption[];
+  transport: TransportOption[];
+  estimate: TripEstimate | null;
+  brief: TripBrief;
+  notes: string[];
 }
 
 export interface ApiError {

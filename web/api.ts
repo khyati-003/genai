@@ -6,6 +6,7 @@ import type {
   FavoriteKind,
   HealthStatus,
   Itinerary,
+  PlanResponse,
   SavedItem,
   SessionState,
   TripBrief,
@@ -66,6 +67,14 @@ export const api = {
   health: () => call<HealthStatus>("/api/health"),
   session: () => call<SessionState>("/api/session"),
   destinations: () => call<{ destinations: Destination[] }>("/api/destinations"),
+  plan: (input: {
+    origin: string;
+    destinationId: string;
+    startDate: string;
+    endDate: string;
+    travelers: number;
+    budgetPerNight?: number;
+  }) => post<PlanResponse>("/api/plan", input),
   chat: (input: { message: string; brief: TripBrief; history: Array<{ role: "user" | "assistant"; content: string }> }) =>
     post<ChatResponse>("/api/chat", input),
   saveFavorite: (kind: FavoriteKind, refId: string, query: Query) =>

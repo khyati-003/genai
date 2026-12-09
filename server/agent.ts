@@ -71,7 +71,7 @@ export function cleanReply(text: string): string {
 export function groundedSummary(results: SearchResults, brief: TripBrief): string {
   const destination = results.destinations[0];
   if (!destination) {
-    return "I couldn't find that in the demo inventory. Try Lisbon, Kyoto, Oaxaca, Reykjavík, Marrakesh, Queenstown, Ljubljana or Vancouver.";
+    return "I couldn't match that place in the demo catalogue. Try a city or state from the destination list, or pick one from the search form.";
   }
   const nights = results.stays[0]?.nights ?? 0;
   const cheapestStay = results.stays[0];
@@ -81,19 +81,21 @@ export function groundedSummary(results: SearchResults, brief: TripBrief): strin
   ];
   if (cheapestStay) {
     sentences.push(
-      `Stays from ${cheapestStay.currency} ${cheapestStay.nightlyRate}/night at ${cheapestStay.name} (${cheapestStay.neighborhood}).`,
+      `Stays from ₹${cheapestStay.nightlyRate.toLocaleString("en-IN")}/night at ${cheapestStay.name} (${cheapestStay.neighborhood}).`,
     );
   }
   if (cheapestTransport) {
-    sentences.push(`Cheapest transport is ${cheapestTransport.carrier} at ${cheapestTransport.currency ?? destination.currency} ${cheapestTransport.total}.`);
+    sentences.push(
+      `Cheapest transport is ${cheapestTransport.carrier} at ₹${cheapestTransport.total.toLocaleString("en-IN")}.`,
+    );
   }
   sentences.push("Prices are demo data, not live availability. Save an option to compare, then build an itinerary.");
   return sentences.join(" ");
 }
 
 function safeErrorMessage(error: unknown): string {
-  if (error instanceof LlmError) return `Ollama: ${error.message}`;
-  return "The local model request failed.";
+  if (error instanceof LlmError) return error.message;
+  return "The model request failed.";
 }
 
 export async function runAgentTurn(input: AgentTurnInput): Promise<ChatResponse> {
@@ -113,10 +115,10 @@ export async function runAgentTurn(input: AgentTurnInput): Promise<ChatResponse>
       });
     } catch (error) {
       warnings.push(safeErrorMessage(error));
-      warnings.push("Ollama was unavailable, so a local heuristic planner answered using the same validated tools.");
+      warnings.push("The model endpoint was unavailable, so a local rule-based planner answered using the same validated tools.");
     }
   } else {
-    warnings.push("Ollama is not configured, so a local heuristic planner answered using the same validated tools.");
+    warnings.push("No model endpoint is configured, so a local rule-based planner answered using the same validated tools.");
   }
 
   const fallback = await runHeuristicTurn({
@@ -166,11 +168,20 @@ async function runLlmTurn(
 
   for (let round = 0; round < maxRounds; round += 1) {
     const response = await llm.chat(messages, tools);
+    const calls = response.toolCalls.slice(0, 4).map((call, index) => ({
+      ...call,
+      id: call.id ?? `call_${round}_${index}`,
+    }));
     messages.push({
       role: "assistant",
       content: sanitizeText(response.content, 2000),
-      ...(response.toolCalls.length
-        ? { tool_calls: response.toolCalls.map((call) => ({ function: { name: call.name, arguments: call.arguments } })) }
+      ...(calls.length
+        ? {
+            tool_calls: calls.map((call) => ({
+              id: call.id,
+              function: { name: call.name, arguments: call.arguments },
+            })),
+          }
         : {}),
     });
 
@@ -179,7 +190,7 @@ async function runLlmTurn(
       break;
     }
 
-    for (const call of response.toolCalls.slice(0, 4)) {
+    for (const call of calls) {
       if (executed >= maxToolCalls) {
         budgetHit = true;
         break;
@@ -202,6 +213,7 @@ async function runLlmTurn(
       messages.push({
         role: "tool",
         tool_name: safeName,
+        tool_call_id: call.id,
         content: JSON.stringify(result.ok ? result.data : { error: result.error }).slice(0, 6000),
       });
     }
@@ -302,7 +314,7 @@ async function runLlmTurn(
 
   return {
     reply: finalReply,
-    aiMode: "ollama",
+    aiMode: llm.provider,
     model: llm.model,
     toolTrace: trace,
     results,

@@ -117,10 +117,10 @@ export function inferBrief(message: string, base: TripBrief, options: InferOptio
     }
   }
 
-  // Destination: prefer a known catalogue place, then a free-text phrase.
+  // Destination: prefer a known catalogue place or state, then free text.
   const known = DESTINATIONS.find((destination) => {
-    const name = destination.name.toLowerCase().replace("í", "i");
-    return text.includes(name) || text.includes(destination.country.toLowerCase());
+    const name = destination.name.toLowerCase();
+    return text.includes(name) || text.includes(destination.state.toLowerCase());
   });
   if (known) next.destination = known.name;
 
@@ -225,8 +225,8 @@ export async function runHeuristicTurn(input: {
       trace,
       warnings,
       reply: available.length
-        ? `I don't have a match for that in the demo inventory. The catalogue currently covers ${available.join(", ")}. Pick one and I'll price stays and transport against your dates.`
-        : "I couldn't load the demo inventory. Check that the server is running and try again.",
+        ? `I don't have a match for that in the demo catalogue. It currently covers ${available.join(", ")}. Pick one and I'll price stays and transport for your dates.`
+        : "I couldn't load the demo catalogue. Check that the server is running and try again.",
     };
   }
 
@@ -257,16 +257,16 @@ export async function runHeuristicTurn(input: {
   ];
   parts.push(
     cheapestStay
-      ? `Stays start at ${destination.currency} ${cheapestStay.nightlyRate}/night (${cheapestStay.name}, ${cheapestStay.neighborhood}).`
+      ? `Stays start at ₹${cheapestStay.nightlyRate.toLocaleString("en-IN")}/night (${cheapestStay.name}, ${cheapestStay.neighborhood}).`
       : "No stays matched those dates, party size and filters.",
   );
   if (cheapestTransport) {
     parts.push(
-      `Cheapest transport: ${cheapestTransport.carrier} at ${destination.currency} ${cheapestTransport.total} total.`,
+      `Cheapest transport: ${cheapestTransport.carrier} at ₹${cheapestTransport.total.toLocaleString("en-IN")} total.`,
     );
   }
   parts.push(
-    "These are demo prices, not live availability. Open the options board to save, compare or build an itinerary.",
+    "These are demo prices, not live availability. Save an option to compare it, or open a booking preview. Nothing is reserved.",
   );
 
   return { brief, results, trace, warnings, reply: parts.join(" ") };
