@@ -3,7 +3,7 @@
 # Free plan: 0.1 CPU / 512 MB RAM, sleeps after 15 minutes of idle traffic.
 services:
   - type: web
-    name: meridian
+    name: genai
     runtime: node # Render's JavaScript runtime, with bun available
     plan: free
     region: oregon
